@@ -1,5 +1,35 @@
 # Edge-MoE: expert packs for a mixture-of-experts model
 
+## Update: Refinement Through Reduction
+
+After sharing this project, I've found that its main contribution is **making a model smaller while keeping it adaptable**, more than the visualizer.
+
+### The core idea
+1. **Profile:** Run a narrow, task-specific dataset through a lightweight MoE model and record which experts the router actually picks.
+2. **Reduce:** Drop the weights of experts that aren't used and keep the ones the task depends on. The result is an ultra-light model that fits narrow IoT and edge uses.
+3. **Keep the gates:** The full router (gating network) stays in place, including the entries for experts that were removed.
+
+### Why keeping the gates matters
+Existing task-specific expert pruning and distillation produce a **static** model. Pruned experts are removed from the router or merged, and distillation bakes everything into a dense network. Once it's reduced, it can't grow back.
+
+Edge-MoE keeps the gates, so the reduced model still knows what it's missing:
+- **Miss detection:** When the router picks an expert that isn't on the device, the miss is logged. Repeated misses show the device is being used outside its trained scope.
+- **Modular hydration:** Missing experts can be downloaded and hot-loaded as drop-in modules, with no retraining.
+- **Task packs:** Experts can be shipped as bundles that add new abilities to a deployed device.
+
+The gate matrix is small (hidden size × number of experts per layer), so keeping it costs almost nothing.
+
+### Design constraint
+For swapped-in experts to fit cleanly, the shared backbone (attention, embeddings, router) has to stay frozen. Any healing fine-tune will be limited to the kept experts or to removable adapters (e.g., LoRA).
+
+### Where the visualizer fits
+The visualizer is now the selection tool: it shows which experts fire for a task, which guides what gets kept, dropped, or loaded back in.
+
+### Next milestone
+A proof of concept of the full loop: prune to a narrow task → send off-task prompts → have the miss log flag the right experts → hot-load them → show accuracy recover. Benchmark size against accuracy compared with a distilled dense model of the same size.
+
+---------------
+
 <p align="center">
 <img src="figures/LawDomainStill.png" alt="Routing fingerprint of Gemma 4 26B-A4B, law domain" width="300">
 </p>
